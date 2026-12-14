@@ -4,6 +4,7 @@ cancellation, and the failure/timeout paths, all without a network call or a rea
 import asyncio
 import json
 import os
+import shutil
 import stat
 import sys
 import textwrap
@@ -26,6 +27,18 @@ PY = sys.executable
 
 def make_config(**opts):
     return ModelConfig(name="x", endpoint="", provider_type="cli", options=opts)
+
+
+@pytest.fixture(autouse=True)
+def no_real_clis(monkeypatch):
+    """Enforce the promise above: on a machine with the real `claude` or `codex` installed, these
+    tests must not find them. Two failed that way, and one of them launched the real CLI."""
+    dirs = [d for d in os.environ.get("PATH", "").split(os.pathsep) if d]
+    keep = [d for d in dirs if not any(shutil.which(name, path=d) for name in ("claude", "codex"))]
+    monkeypatch.setenv("PATH", os.pathsep.join(keep))
+    clear_detection_cache()
+    yield
+    clear_detection_cache()
 
 
 @pytest.fixture
